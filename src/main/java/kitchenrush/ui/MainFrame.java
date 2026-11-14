@@ -51,12 +51,18 @@ public class MainFrame extends JFrame {
         OrdersPanel ordersPanel = new OrdersPanel(kitchen);
         addPage("Orders", ordersPanel);
         addPage("Stations", new StationsPanel(kitchen));
-        addPage("Pantry", comingSoon("Pantry", "Stock levels and the manager restock come after that."));
+        PantryPanel pantryPanel = new PantryPanel(kitchen);
+        addPage("Pantry", pantryPanel);
         addPage("History", comingSoon("History", "Saved orders from the SQLite database will show up here."));
 
         // Kitchen events arrive on cook threads, but Swing components may only be changed
         // on the Swing event thread. invokeLater hands each update over to that thread.
-        kitchen.addListener(order -> SwingUtilities.invokeLater(() -> ordersPanel.orderUpdated(order)));
+        // The pantry only changes when a cook takes ingredients, which always comes with
+        // an order event, so refreshing it here keeps it up to date without a timer.
+        kitchen.addListener(order -> SwingUtilities.invokeLater(() -> {
+            ordersPanel.orderUpdated(order);
+            pantryPanel.refresh();
+        }));
 
         addWindowListener(new WindowAdapter() {
             @Override
