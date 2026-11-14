@@ -14,5 +14,27 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
-    <!-- Dependencies (FlatLaf, SQLite JDBC) get added in later steps. -->
+    <dependencies>
+        <!-- FlatLaf: modern look-and-feel for Swing (outside library, disclosed in the README). -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+            <version>3.7.2</version>
+        </dependency>
+        <!-- SQLite JDBC driver gets added in the database step. -->
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Lets you run the app from a terminal with: mvn compile exec:java -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>kitchenrush.ui.KitchenRushApp</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
