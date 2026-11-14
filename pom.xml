@@ -21,7 +21,13 @@
             <artifactId>flatlaf</artifactId>
             <version>3.7.2</version>
         </dependency>
-        <!-- SQLite JDBC driver gets added in the database step. -->
+        <!-- SQLite JDBC driver: the database is a single local file, no server needed
+             (outside library, disclosed in the README). -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.54.1.0</version>
+        </dependency>
     </dependencies>
 
     <build>

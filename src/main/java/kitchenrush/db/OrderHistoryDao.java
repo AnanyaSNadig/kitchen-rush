@@ -1,0 +1,227 @@
+package kitchenrush.db;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import kitchenrush.model.Dish;
+import kitchenrush.model.Ingredient;
+import kitchenrush.model.Order;
+import kitchenrush.model.OrderStatus;
+
+/**
+ * Saves finished orders to SQLite and reads them back for the History page.
+ *
+ * Two tables:
+ *   orders            one row per DONE or REJECTED order
+ *   ingredient_usage  one row per ingredient a DONE order used
+ *
+ * SQL injection: every value goes in through a PreparedStatement "?" placeholder.
+ * The driver sends those values separately from the SQL, so text like
+ * "'; DROP TABLE orders; --" is stored or searched as plain text, never run.
+ */
+public class OrderHistoryDao {
+
+    // Fixed-width format, so sorting the text also sorts by time.
+    private static final DateTimeFormatter STORED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
+
+    private final String url;
+
+    public OrderHistoryDao(String databaseFile) throws SQLException {
+        this.url = "jdbc:sqlite:" + databaseFile;
+        createTables();
+    }
+
+    private Connection connect() throws SQLException {
+        Connection conn = DriverManager.getConnection(url);
+        try (Statement st = conn.createStatement()) {
+            st.execute("PRAGMA foreign_keys = ON");   // SQLite has them off by default
+            st.execute("PRAGMA busy_timeout = 3000"); // wait instead of failing if the file is busy
+        } catch (SQLException e) {
+            conn.close();
+            throw e;
+        }
+        return conn;
+    }
+
+    private void createTables() throws SQLException {
+        // Fixed SQL with no user input, so a plain Statement is fine here.
+        try (Connection conn = connect(); Statement st = conn.createStatement()) {
+            st.execute("PRAGMA journal_mode = WAL"); // readers don't block the writer
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS orders (
+                        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                        order_number  INTEGER NOT NULL,
+                        dish          TEXT    NOT NULL,
+                        cook          TEXT,
+                        status        TEXT    NOT NULL CHECK (status IN ('DONE', 'REJECTED')),
+                        reject_reason TEXT,
+                        placed_at     TEXT    NOT NULL,
+                        finished_at   TEXT    NOT NULL
+                    )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS ingredient_usage (
+                        order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+                        ingredient TEXT    NOT NULL,
+                        quantity   INTEGER NOT NULL CHECK (quantity > 0),
+                        PRIMARY KEY (order_id, ingredient)
+                    )""");
+            st.execute("CREATE INDEX IF NOT EXISTS idx_orders_finished ON orders(finished_at)");
+        }
+    }
+
+    /**
+     * Saves one finished order and the ingredients it used as a single transaction:
+     * either every row is written, or (if anything fails) none of them are.
+     */
+    public void save(Order order) throws SQLException {
+        OrderStatus status = order.getStatus();
+        if (status != OrderStatus.DONE && status != OrderStatus.REJECTED) {
+            throw new IllegalArgumentException("Only DONE or REJECTED orders are saved, not " + status);
+        }
+
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false); // start the transaction
+            try {
+                long orderRowId = insertOrder(conn, order, status);
+                if (status == OrderStatus.DONE) {
+                    insertUsage(conn, orderRowId, order.getDish()); // rejected orders took nothing
+                }
+                conn.commit(); // everything worked: make it permanent
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback(); // something failed: undo the half-finished work
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        }
+    }
+
+    private long insertOrder(Connection conn, Order order, OrderStatus status) throws SQLException {
+        String sql = """
+                INSERT INTO orders (order_number, dish, cook, status, reject_reason, placed_at, finished_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""";
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, order.getId());
+            ps.setString(2, order.getDish().name());
+            ps.setString(3, order.getCookName());
+            ps.setString(4, status.name());
+            ps.setString(5, order.getRejectReason());
+            ps.setString(6, order.getCreatedAt().format(STORED));
+            ps.setString(7, order.getCompletedAt().format(STORED));
+            ps.executeUpdate();
+
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getLong(1);
+                }
+            }
+            throw new SQLException("The database did not return an id for the new order");
+        }
+    }
+
+    private void insertUsage(Connection conn, long orderRowId, Dish dish) throws SQLException {
+        String sql = "INSERT INTO ingredient_usage (order_id, ingredient, quantity) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (Map.Entry<Ingredient, Integer> need : dish.getRecipe().entrySet()) {
+                ps.setLong(1, orderRowId);
+                ps.setString(2, need.getKey().name());
+                ps.setInt(3, need.getValue());
+                ps.addBatch();
+            }
+            ps.executeBatch(); // send all the rows in one go
+        }
+    }
+
+    /**
+     * Reads saved orders. Every filter is optional (pass null or blank to skip it).
+     *
+     * The WHERE clause is built from fixed pieces of SQL. Only the values are dynamic,
+     * and those always go through "?".
+     */
+    public List<HistoryRow> find(Dish dish, OrderStatus status, String cookSearch,
+                                 HistorySort sort, int limit) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT id, order_number, dish, cook, status, reject_reason, placed_at, finished_at
+                FROM orders WHERE 1 = 1""");
+        List<Object> params = new ArrayList<>();
+
+        if (dish != null) {
+            sql.append(" AND dish = ?");
+            params.add(dish.name());
+        }
+        if (status != null) {
+            sql.append(" AND status = ?");
+            params.add(status.name());
+        }
+        if (cookSearch != null && !cookSearch.isBlank()) {
+            // % and _ are wildcards in LIKE, so escape them to search for them literally.
+            sql.append(" AND cook LIKE ? ESCAPE '\\'");
+            params.add("%" + escapeLike(cookSearch.trim()) + "%");
+        }
+        sql.append(" ORDER BY ").append(sort.orderBy()); // fixed text from the enum, see HistorySort
+        sql.append(" LIMIT ?");
+        params.add(limit);
+
+        List<HistoryRow> rows = new ArrayList<>();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                ps.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new HistoryRow(
+                            rs.getLong("id"),
+                            rs.getInt("order_number"),
+                            Dish.valueOf(rs.getString("dish")),
+                            rs.getString("cook"),
+                            OrderStatus.valueOf(rs.getString("status")),
+                            rs.getString("reject_reason"),
+                            LocalDateTime.parse(rs.getString("placed_at"), STORED),
+                            LocalDateTime.parse(rs.getString("finished_at"), STORED)));
+                }
+            }
+        }
+        return rows;
+    }
+
+    public int countAll() throws SQLException {
+        try (Connection conn = connect();
+             PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM orders");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
+    /** How much of each ingredient all saved orders used, all time. */
+    public Map<Ingredient, Integer> usageTotals() throws SQLException {
+        Map<Ingredient, Integer> totals = new EnumMap<>(Ingredient.class);
+        for (Ingredient ingredient : Ingredient.values()) {
+            totals.put(ingredient, 0);
+        }
+        String sql = "SELECT ingredient, SUM(quantity) FROM ingredient_usage GROUP BY ingredient";
+        try (Connection conn = connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                totals.put(Ingredient.valueOf(rs.getString(1)), rs.getInt(2));
+            }
+        }
+        return totals;
+    }
+
+    private static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+}

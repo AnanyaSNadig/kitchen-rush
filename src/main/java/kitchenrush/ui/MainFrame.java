@@ -5,7 +5,6 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -25,6 +24,7 @@ import javax.swing.WindowConstants;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
+import kitchenrush.db.OrderHistoryDao;
 import kitchenrush.kitchen.Kitchen;
 
 /**
@@ -37,8 +37,9 @@ public class MainFrame extends JFrame {
     private final JPanel pages = new JPanel(cardLayout);
     private final JPanel navList = new JPanel();
     private final ButtonGroup navGroup = new ButtonGroup(); // only one nav button selected at a time
+    private final HistoryPanel historyPanel;
 
-    public MainFrame(Kitchen kitchen) {
+    public MainFrame(Kitchen kitchen, OrderHistoryDao history) {
         super("Kitchen Rush");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setSize(1180, 740);
@@ -53,7 +54,8 @@ public class MainFrame extends JFrame {
         addPage("Stations", new StationsPanel(kitchen));
         PantryPanel pantryPanel = new PantryPanel(kitchen);
         addPage("Pantry", pantryPanel);
-        addPage("History", comingSoon("History", "Saved orders from the SQLite database will show up here."));
+        historyPanel = new HistoryPanel(history);
+        addPage("History", historyPanel);
 
         // Kitchen events arrive on cook threads, but Swing components may only be changed
         // on the Swing event thread. invokeLater hands each update over to that thread.
@@ -75,6 +77,16 @@ public class MainFrame extends JFrame {
         root.add(buildSidebar(kitchen), BorderLayout.WEST);
         root.add(pages, BorderLayout.CENTER);
         setContentPane(root);
+    }
+
+    /** Called by the history writer thread after each save. */
+    public void orderSaved() {
+        SwingUtilities.invokeLater(historyPanel::reloadIfShowing);
+    }
+
+    /** Called by the history writer thread when a save fails. */
+    public void saveFailed(Exception e) {
+        SwingUtilities.invokeLater(() -> historyPanel.showSaveError(e));
     }
 
     private void addPage(String name, JComponent page) {
@@ -131,26 +143,5 @@ public class MainFrame extends JFrame {
         sidebar.add(top, BorderLayout.NORTH);
         sidebar.add(shift, BorderLayout.SOUTH);
         return sidebar;
-    }
-
-    /** Temporary page for screens we haven't built yet. */
-    private static JComponent comingSoon(String title, String message) {
-        JPanel header = new JPanel();
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.setOpaque(false);
-        header.add(Theme.pageTitle(title));
-        header.add(Box.createVerticalStrut(4));
-        header.add(Theme.muted(message));
-
-        JPanel card = Theme.card();
-        card.setLayout(new GridBagLayout());
-        card.add(Theme.muted("Coming soon"));
-
-        JPanel page = new JPanel(new BorderLayout(0, 20));
-        page.setBackground(Theme.PAGE_BG);
-        page.setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
-        page.add(header, BorderLayout.NORTH);
-        page.add(card, BorderLayout.CENTER);
-        return page;
     }
 }

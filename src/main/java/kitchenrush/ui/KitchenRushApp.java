@@ -1,14 +1,23 @@
 package kitchenrush.ui;
 
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.sql.SQLException;
 import java.util.Map;
 
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import kitchenrush.db.HistoryRecorder;
+import kitchenrush.db.OrderHistoryDao;
 import kitchenrush.kitchen.Kitchen;
 import kitchenrush.model.Ingredient;
 
 /** Starts the GUI version of Kitchen Rush. */
 public class KitchenRushApp {
+
+    /** The SQLite file, created next to where the app runs (ignored by git). */
+    private static final String DATABASE_FILE = "kitchenrush.db";
 
     public static void main(String[] args) {
         System.setProperty("apple.awt.application.name", "Kitchen Rush"); // macOS menu bar name
@@ -18,7 +27,27 @@ public class KitchenRushApp {
         // All Swing work has to happen on the Swing event thread.
         SwingUtilities.invokeLater(() -> {
             Theme.install();
-            MainFrame frame = new MainFrame(kitchen);
+
+            OrderHistoryDao history;
+            try {
+                history = new OrderHistoryDao(DATABASE_FILE);
+            } catch (SQLException e) {
+                JOptionPane.showMessageDialog(null, "Could not open the database:\n" + e.getMessage(),
+                        "Kitchen Rush", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            MainFrame frame = new MainFrame(kitchen, history);
+            HistoryRecorder recorder = new HistoryRecorder(history, frame::orderSaved, frame::saveFailed);
+            kitchen.addListener(recorder);
+
+            frame.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    recorder.close(); // finish any saves still in the queue
+                }
+            });
+
             frame.setVisible(true);
             kitchen.start();
         });
