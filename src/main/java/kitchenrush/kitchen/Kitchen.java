@@ -24,6 +24,7 @@ public class Kitchen {
     private final OrderQueue queue = new OrderQueue();
     private final Pantry pantry;
     private final Map<StationType, Station> stations = new EnumMap<>(StationType.class);
+    private final List<CookWorker> cooks = new ArrayList<>();
     private final List<Thread> cookThreads = new ArrayList<>();
 
     // Listeners are added on the Swing thread but read from cook threads.
@@ -37,6 +38,10 @@ public class Kitchen {
         for (StationType type : StationType.values()) {
             stations.put(type, new Station(type));
         }
+        // Create the cooks now so the GUI can show them; their threads start in start().
+        for (int i = 1; i <= COOK_COUNT; i++) {
+            cooks.add(new CookWorker("Cook " + i, queue, pantry, stations, this::fireOrderUpdated));
+        }
     }
 
     /** Starts the cook threads. Calling it twice does nothing. */
@@ -45,8 +50,7 @@ public class Kitchen {
             return;
         }
         started = true;
-        for (int i = 1; i <= COOK_COUNT; i++) {
-            CookWorker cook = new CookWorker("Cook " + i, queue, pantry, stations, this::fireOrderUpdated);
+        for (CookWorker cook : cooks) {
             Thread thread = new Thread(cook, cook.getName());
             thread.setDaemon(true); // don't keep the program alive after the window closes
             cookThreads.add(thread);
@@ -86,6 +90,11 @@ public class Kitchen {
 
     public Map<StationType, Station> getStations() {
         return Collections.unmodifiableMap(stations);
+    }
+
+    /** The cooks, so the GUI can show what each one is doing. */
+    public List<CookWorker> getCooks() {
+        return Collections.unmodifiableList(cooks);
     }
 
     public int getCookCount() {

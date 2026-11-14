@@ -51,9 +51,14 @@ public final class Theme {
     /** A white panel with rounded corners and padding, like a card on a web dashboard. */
     public static JPanel card() {
         JPanel card = new JPanel();
-        card.putClientProperty(FlatClientProperties.STYLE, "arc:16; background:#FFFFFF");
-        card.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        styleCard(card);
         return card;
+    }
+
+    /** Same card look for a panel subclass we create ourselves. */
+    public static void styleCard(JPanel panel) {
+        panel.putClientProperty(FlatClientProperties.STYLE, "arc:16; background:#FFFFFF");
+        panel.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
     }
 
     public static JLabel pageTitle(String text) {

@@ -50,7 +50,7 @@ public class MainFrame extends JFrame {
 
         OrdersPanel ordersPanel = new OrdersPanel(kitchen);
         addPage("Orders", ordersPanel);
-        addPage("Stations", comingSoon("Stations", "Live view of the Grill, Fryer and Oven comes in the next step."));
+        addPage("Stations", new StationsPanel(kitchen));
         addPage("Pantry", comingSoon("Pantry", "Stock levels and the manager restock come after that."));
         addPage("History", comingSoon("History", "Saved orders from the SQLite database will show up here."));
 

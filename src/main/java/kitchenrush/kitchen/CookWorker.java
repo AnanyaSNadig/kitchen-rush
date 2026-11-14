@@ -20,11 +20,24 @@ import kitchenrush.model.StationType;
  */
 public class CookWorker implements Runnable {
 
+    /** What a cook is doing right now (shown on the Stations page). */
+    public enum State { IDLE, WAITING_FOR_STATION, COOKING }
+
+    /**
+     * The state and the order together in one immutable object. We swap the whole
+     * object at once through one volatile field, so the GUI can never read a new
+     * state paired with an old order.
+     */
+    public record Status(State state, Order order) {
+        static final Status IDLE = new Status(State.IDLE, null);
+    }
+
     private final String name;
     private final OrderQueue queue;
     private final Pantry pantry;
     private final Map<StationType, Station> stations;
     private final KitchenListener listener;
+    private volatile Status status = Status.IDLE;
 
     public CookWorker(String name, OrderQueue queue, Pantry pantry,
                       Map<StationType, Station> stations, KitchenListener listener) {
@@ -39,6 +52,7 @@ public class CookWorker implements Runnable {
     public void run() {
         try {
             while (true) {
+                status = Status.IDLE;
                 Order order = queue.getNextOrder();
                 if (order == null) {
                     break; // queue closed and empty: the shift is over
@@ -55,6 +69,8 @@ public class CookWorker implements Runnable {
         order.assignCook(name);
         Station station = stations.get(order.getDish().getStation());
 
+        status = new Status(State.WAITING_FOR_STATION, order);
+        listener.orderUpdated(order); // the table can now show which cook has it
         station.acquire(order);
         try {
             List<Ingredient> missing = pantry.reserveIngredients(order.getDish());
@@ -65,6 +81,7 @@ public class CookWorker implements Runnable {
             }
 
             order.startCooking();
+            status = new Status(State.COOKING, order);
             listener.orderUpdated(order);
             Thread.sleep(order.getDish().getCookTimeMillis()); // pretend to cook
         } finally {
@@ -85,5 +102,9 @@ public class CookWorker implements Runnable {
 
     public String getName() {
         return name;
+    }
+
+    public Status getStatus() {
+        return status;
     }
 }

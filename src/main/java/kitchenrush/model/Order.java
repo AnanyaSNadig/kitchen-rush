@@ -22,6 +22,7 @@ public class Order {
     private volatile OrderStatus status = OrderStatus.WAITING;
     private volatile String cookName;       // null until a cook picks it up
     private volatile String rejectReason;   // only set when REJECTED
+    private volatile LocalDateTime startedAt;   // when cooking began (for the progress bar)
     private volatile LocalDateTime completedAt;
 
     public Order(Dish dish) {
@@ -35,6 +36,9 @@ public class Order {
     }
 
     public void startCooking() {
+        // Set the time BEFORE the status. A thread that sees COOKING (a volatile read)
+        // is then guaranteed to also see startedAt, never null.
+        this.startedAt = LocalDateTime.now();
         this.status = OrderStatus.COOKING;
     }
 
@@ -55,6 +59,7 @@ public class Order {
     public OrderStatus getStatus() { return status; }
     public String getCookName() { return cookName; }
     public String getRejectReason() { return rejectReason; }
+    public LocalDateTime getStartedAt() { return startedAt; }
     public LocalDateTime getCompletedAt() { return completedAt; }
 
     @Override
