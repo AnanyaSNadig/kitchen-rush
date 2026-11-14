@@ -45,6 +45,7 @@ public class PantryPanel extends JPanel {
     private static final int MAX_RESTOCK = 50;
 
     private final Kitchen kitchen;
+    private final ManagerGate gate;
     private final Map<Ingredient, IngredientCard> ingredientCards = new EnumMap<>(Ingredient.class);
     private final Map<Dish, Pill> canMakePills = new EnumMap<>(Dish.class);
 
@@ -52,9 +53,10 @@ public class PantryPanel extends JPanel {
     private final JSpinner amountSpinner = new JSpinner(new SpinnerNumberModel(5, 1, MAX_RESTOCK, 1));
     private final JLabel restockMessage = Theme.muted(" ");
 
-    public PantryPanel(Kitchen kitchen) {
+    public PantryPanel(Kitchen kitchen, ManagerGate gate) {
         super(new BorderLayout(0, 20));
         this.kitchen = kitchen;
+        this.gate = gate;
         setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
@@ -124,6 +126,9 @@ public class PantryPanel extends JPanel {
 
         JButton restockButton = Theme.primaryButton("Restock");
         restockButton.addActionListener(e -> restock());
+        JButton resetButton = Theme.secondaryButton("Reset pantry");
+        resetButton.setToolTipText("Put every ingredient back to its starting amount");
+        resetButton.addActionListener(e -> resetPantry());
 
         JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         form.setOpaque(false);
@@ -132,10 +137,12 @@ public class PantryPanel extends JPanel {
         form.add(amountSpinner);
         form.add(Box.createHorizontalStrut(10));
         form.add(restockButton);
+        form.add(Box.createHorizontalStrut(8));
+        form.add(resetButton);
 
         JPanel content = column();
         JLabel heading = Theme.heading("Restock");
-        JLabel hint = Theme.muted("Adds to the shared pantry right away.");
+        JLabel hint = Theme.muted("Manager only. Changes the shared pantry right away.");
         alignLeft(heading, hint, form, restockMessage);
         content.add(heading);
         content.add(Box.createVerticalStrut(4));
@@ -183,11 +190,24 @@ public class PantryPanel extends JPanel {
     }
 
     private void restock() {
+        if (!gate.requireManager(this, "restock the pantry")) {
+            return;
+        }
         Ingredient ingredient = (Ingredient) ingredientBox.getSelectedItem();
         int amount = (Integer) amountSpinner.getValue();
         kitchen.getPantry().restock(ingredient, amount);
         restockMessage.setForeground(new Color(0x1A7F45));
         restockMessage.setText("Added " + amount + " " + ingredient.getDisplayName() + ".");
+        refresh();
+    }
+
+    private void resetPantry() {
+        if (!gate.requireManager(this, "reset the pantry")) {
+            return;
+        }
+        kitchen.resetPantry();
+        restockMessage.setForeground(new Color(0x1A7F45));
+        restockMessage.setText("Pantry reset to the starting amounts.");
         refresh();
     }
 

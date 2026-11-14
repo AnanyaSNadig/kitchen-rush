@@ -86,7 +86,10 @@ public final class Theme {
         JButton button = new JButton(text);
         button.putClientProperty(FlatClientProperties.STYLE,
                 "background:#E8590C; foreground:#FFFFFF; hoverBackground:#D9480F; pressedBackground:#C2410C;"
-                + "borderWidth:0; focusWidth:0; innerFocusWidth:0; font:bold");
+                + "borderWidth:0; focusWidth:0; innerFocusWidth:0; font:bold;"
+                // Same colors when it's a dialog's default (Enter) button, which FlatLaf styles separately.
+                + "default.background:#E8590C; default.foreground:#FFFFFF; default.hoverBackground:#D9480F;"
+                + "default.pressedBackground:#C2410C; default.borderWidth:0; default.focusedBorderColor:#E8590C");
         button.setMargin(new Insets(6, 18, 6, 18));
         button.setFocusPainted(false);
         return button;

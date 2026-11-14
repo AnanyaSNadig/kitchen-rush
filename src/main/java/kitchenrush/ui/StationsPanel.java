@@ -106,6 +106,16 @@ public class StationsPanel extends JPanel {
         refresh();
     }
 
+    /**
+     * Called when the window is disposed. A running Swing Timer keeps the event thread
+     * busy, which would keep the program alive after the window is gone, so stop it here.
+     */
+    @Override
+    public void removeNotify() {
+        timer.stop();
+        super.removeNotify();
+    }
+
     private void refresh() {
         for (StationCard card : stationCards) {
             card.refresh();

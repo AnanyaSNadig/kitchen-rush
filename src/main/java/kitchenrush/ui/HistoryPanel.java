@@ -18,9 +18,11 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -54,6 +56,7 @@ public class HistoryPanel extends JPanel {
     private static final int LIMIT = 200; // newest 200 is plenty for one screen
 
     private final OrderHistoryDao history;
+    private final ManagerGate gate;
     private final HistoryTableModel tableModel = new HistoryTableModel();
 
     private final JComboBox<Choice<Dish>> dishFilter = new JComboBox<>();
@@ -67,9 +70,10 @@ public class HistoryPanel extends JPanel {
     private final Timer searchDelay = new Timer(300, e -> reload());
     private int latestRequest = 0;
 
-    public HistoryPanel(OrderHistoryDao history) {
+    public HistoryPanel(OrderHistoryDao history, ManagerGate gate) {
         super(new BorderLayout(0, 20));
         this.history = history;
+        this.gate = gate;
         setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
@@ -148,10 +152,18 @@ public class HistoryPanel extends JPanel {
         filters.add(Box.createHorizontalStrut(6));
         filters.add(sortBox);
 
+        JButton clearButton = Theme.secondaryButton("Clear history");
+        clearButton.addActionListener(e -> clearHistory());
+        JPanel titleRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        titleRight.setOpaque(false);
+        titleRight.add(statusLabel);
+        titleRight.add(Box.createHorizontalStrut(12));
+        titleRight.add(clearButton);
+
         JPanel titleRow = new JPanel(new BorderLayout());
         titleRow.setOpaque(false);
         titleRow.add(Theme.heading("Saved orders"), BorderLayout.WEST);
-        titleRow.add(statusLabel, BorderLayout.EAST);
+        titleRow.add(titleRight, BorderLayout.EAST);
 
         JPanel top = column();
         alignLeft(titleRow, filters);
@@ -257,6 +269,37 @@ public class HistoryPanel extends JPanel {
                     Thread.currentThread().interrupt();
                 } catch (ExecutionException e) {
                     showError("Could not load history: " + e.getCause().getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    /** Manager only: deletes every saved order after asking "are you sure?". */
+    private void clearHistory() {
+        if (!gate.requireManager(this, "clear the order history")) {
+            return;
+        }
+        int answer = JOptionPane.showConfirmDialog(this,
+                "Delete every saved order? This can't be undone.",
+                "Clear history", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (answer != JOptionPane.YES_OPTION) {
+            return;
+        }
+        new SwingWorker<Integer, Void>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                return history.clearAll();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    reload();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException e) {
+                    showError("Could not clear history: " + e.getCause().getMessage());
                 }
             }
         }.execute();

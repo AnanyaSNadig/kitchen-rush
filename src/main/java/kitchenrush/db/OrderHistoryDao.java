@@ -1,7 +1,6 @@
 package kitchenrush.db;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,28 +33,16 @@ public class OrderHistoryDao {
     // Fixed-width format, so sorting the text also sorts by time.
     private static final DateTimeFormatter STORED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
-    private final String url;
+    private final Database db;
 
-    public OrderHistoryDao(String databaseFile) throws SQLException {
-        this.url = "jdbc:sqlite:" + databaseFile;
+    public OrderHistoryDao(Database db) throws SQLException {
+        this.db = db;
         createTables();
-    }
-
-    private Connection connect() throws SQLException {
-        Connection conn = DriverManager.getConnection(url);
-        try (Statement st = conn.createStatement()) {
-            st.execute("PRAGMA foreign_keys = ON");   // SQLite has them off by default
-            st.execute("PRAGMA busy_timeout = 3000"); // wait instead of failing if the file is busy
-        } catch (SQLException e) {
-            conn.close();
-            throw e;
-        }
-        return conn;
     }
 
     private void createTables() throws SQLException {
         // Fixed SQL with no user input, so a plain Statement is fine here.
-        try (Connection conn = connect(); Statement st = conn.createStatement()) {
+        try (Connection conn = db.connect(); Statement st = conn.createStatement()) {
             st.execute("PRAGMA journal_mode = WAL"); // readers don't block the writer
             st.execute("""
                     CREATE TABLE IF NOT EXISTS orders (
@@ -89,7 +76,7 @@ public class OrderHistoryDao {
             throw new IllegalArgumentException("Only DONE or REJECTED orders are saved, not " + status);
         }
 
-        try (Connection conn = connect()) {
+        try (Connection conn = db.connect()) {
             conn.setAutoCommit(false); // start the transaction
             try {
                 long orderRowId = insertOrder(conn, order, status);
@@ -175,7 +162,7 @@ public class OrderHistoryDao {
         params.add(limit);
 
         List<HistoryRow> rows = new ArrayList<>();
-        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+        try (Connection conn = db.connect(); PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             for (int i = 0; i < params.size(); i++) {
                 ps.setObject(i + 1, params.get(i));
             }
@@ -197,7 +184,7 @@ public class OrderHistoryDao {
     }
 
     public int countAll() throws SQLException {
-        try (Connection conn = connect();
+        try (Connection conn = db.connect();
              PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM orders");
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
@@ -211,7 +198,7 @@ public class OrderHistoryDao {
             totals.put(ingredient, 0);
         }
         String sql = "SELECT ingredient, SUM(quantity) FROM ingredient_usage GROUP BY ingredient";
-        try (Connection conn = connect();
+        try (Connection conn = db.connect();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -219,6 +206,30 @@ public class OrderHistoryDao {
             }
         }
         return totals;
+    }
+
+    /**
+     * Deletes every saved order and its ingredient rows, as one transaction.
+     * @return how many orders were deleted
+     */
+    public int clearAll() throws SQLException {
+        try (Connection conn = db.connect()) {
+            conn.setAutoCommit(false);
+            try (PreparedStatement usage = conn.prepareStatement("DELETE FROM ingredient_usage");
+                 PreparedStatement orders = conn.prepareStatement("DELETE FROM orders")) {
+                usage.executeUpdate();
+                int deleted = orders.executeUpdate();
+                conn.commit();
+                return deleted;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        }
     }
 
     private static String escapeLike(String text) {

@@ -57,6 +57,13 @@ public class Pantry {
         stock.merge(ingredient, amount, Integer::sum);
     }
 
+    /** Sets every ingredient back to the given amounts (missing ones become 0). */
+    public synchronized void resetTo(Map<Ingredient, Integer> amounts) {
+        for (Ingredient ingredient : Ingredient.values()) {
+            stock.put(ingredient, amounts.getOrDefault(ingredient, 0));
+        }
+    }
+
     public synchronized int getQuantity(Ingredient ingredient) {
         return stock.get(ingredient);
     }

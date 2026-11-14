@@ -13,6 +13,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -20,6 +21,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
 
 import com.formdev.flatlaf.FlatClientProperties;
@@ -38,9 +40,14 @@ public class MainFrame extends JFrame {
     private final JPanel navList = new JPanel();
     private final ButtonGroup navGroup = new ButtonGroup(); // only one nav button selected at a time
     private final HistoryPanel historyPanel;
+    private final ManagerGate gate;
+    private final JLabel managerStatus = new JLabel();
+    private final JButton managerButton = new JButton();
+    private final Timer managerTimer = new Timer(1000, e -> refreshManagerStatus());
 
-    public MainFrame(Kitchen kitchen, OrderHistoryDao history) {
+    public MainFrame(Kitchen kitchen, OrderHistoryDao history, ManagerGate gate) {
         super("Kitchen Rush");
+        this.gate = gate;
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setSize(1180, 740);
         setMinimumSize(new Dimension(980, 620));
@@ -52,9 +59,9 @@ public class MainFrame extends JFrame {
         OrdersPanel ordersPanel = new OrdersPanel(kitchen);
         addPage("Orders", ordersPanel);
         addPage("Stations", new StationsPanel(kitchen));
-        PantryPanel pantryPanel = new PantryPanel(kitchen);
+        PantryPanel pantryPanel = new PantryPanel(kitchen, gate);
         addPage("Pantry", pantryPanel);
-        historyPanel = new HistoryPanel(history);
+        historyPanel = new HistoryPanel(history, gate);
         addPage("History", historyPanel);
 
         // Kitchen events arrive on cook threads, but Swing components may only be changed
@@ -87,6 +94,23 @@ public class MainFrame extends JFrame {
     /** Called by the history writer thread when a save fails. */
     public void saveFailed(Exception e) {
         SwingUtilities.invokeLater(() -> historyPanel.showSaveError(e));
+    }
+
+    @Override
+    public void dispose() {
+        managerTimer.stop(); // a running Timer would keep the program alive after closing
+        super.dispose();
+    }
+
+    private void refreshManagerStatus() {
+        if (gate.auth().isUnlocked()) {
+            long seconds = ManagerGate.wholeSeconds(gate.auth().sessionLeft());
+            managerStatus.setText(String.format("Manager · %d:%02d left", seconds / 60, seconds % 60));
+            managerButton.setText("Lock now");
+        } else {
+            managerStatus.setText("Manager locked");
+            managerButton.setText("Manager login");
+        }
     }
 
     private void addPage(String name, JComponent page) {
@@ -136,12 +160,43 @@ public class MainFrame extends JFrame {
         JLabel shift = new JLabel(kitchen.getCookCount() + " cooks on shift");
         shift.setForeground(Theme.SIDEBAR_TEXT);
 
+        // Manager area: shows whether the manager is logged in and for how long.
+        managerStatus.setForeground(Color.WHITE);
+        managerButton.setFocusable(false);
+        managerButton.setMargin(new Insets(4, 12, 4, 12));
+        managerButton.putClientProperty(FlatClientProperties.STYLE,
+                "background:#2A3042; foreground:#FFFFFF; hoverBackground:#353C52; pressedBackground:#3F4760;"
+                + "borderWidth:0; focusWidth:0; innerFocusWidth:0; arc:8; font:-1");
+        managerButton.addActionListener(e -> {
+            if (gate.auth().isUnlocked()) {
+                gate.auth().lock();
+            } else {
+                gate.requireManager(this, "log in as manager");
+            }
+            refreshManagerStatus();
+        });
+        // The session runs out on its own, so check once a second.
+        managerTimer.start();
+        refreshManagerStatus();
+
+        JPanel bottom = new JPanel();
+        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
+        bottom.setOpaque(false);
+        for (JComponent c : new JComponent[] {managerStatus, managerButton, shift}) {
+            c.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
+        bottom.add(managerStatus);
+        bottom.add(Box.createVerticalStrut(8));
+        bottom.add(managerButton);
+        bottom.add(Box.createVerticalStrut(20));
+        bottom.add(shift);
+
         JPanel sidebar = new JPanel(new BorderLayout());
         sidebar.setBackground(Theme.SIDEBAR_BG);
         sidebar.setPreferredSize(new Dimension(220, 0));
         sidebar.setBorder(BorderFactory.createEmptyBorder(24, 16, 20, 16));
         sidebar.add(top, BorderLayout.NORTH);
-        sidebar.add(shift, BorderLayout.SOUTH);
+        sidebar.add(bottom, BorderLayout.SOUTH);
         return sidebar;
     }
 }

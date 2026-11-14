@@ -8,10 +8,13 @@ import java.util.Map;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import kitchenrush.db.Database;
 import kitchenrush.db.HistoryRecorder;
+import kitchenrush.db.ManagerStore;
 import kitchenrush.db.OrderHistoryDao;
 import kitchenrush.kitchen.Kitchen;
 import kitchenrush.model.Ingredient;
+import kitchenrush.security.ManagerAuth;
 
 /** Starts the GUI version of Kitchen Rush. */
 public class KitchenRushApp {
@@ -28,16 +31,19 @@ public class KitchenRushApp {
         SwingUtilities.invokeLater(() -> {
             Theme.install();
 
+            Database database = new Database(DATABASE_FILE);
             OrderHistoryDao history;
+            ManagerAuth auth;
             try {
-                history = new OrderHistoryDao(DATABASE_FILE);
+                history = new OrderHistoryDao(database);
+                auth = new ManagerAuth(new ManagerStore(database));
             } catch (SQLException e) {
                 JOptionPane.showMessageDialog(null, "Could not open the database:\n" + e.getMessage(),
                         "Kitchen Rush", JOptionPane.ERROR_MESSAGE);
                 return;
             }
 
-            MainFrame frame = new MainFrame(kitchen, history);
+            MainFrame frame = new MainFrame(kitchen, history, new ManagerGate(auth));
             HistoryRecorder recorder = new HistoryRecorder(history, frame::orderSaved, frame::saveFailed);
             kitchen.addListener(recorder);
 

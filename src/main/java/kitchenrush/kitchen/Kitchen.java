@@ -23,6 +23,7 @@ public class Kitchen {
 
     private final OrderQueue queue = new OrderQueue();
     private final Pantry pantry;
+    private final Map<Ingredient, Integer> startingStock;
     private final Map<StationType, Station> stations = new EnumMap<>(StationType.class);
     private final List<CookWorker> cooks = new ArrayList<>();
     private final List<Thread> cookThreads = new ArrayList<>();
@@ -34,6 +35,7 @@ public class Kitchen {
     private boolean started = false;
 
     public Kitchen(Map<Ingredient, Integer> startingStock) {
+        this.startingStock = new EnumMap<>(startingStock); // our own copy
         pantry = new Pantry(startingStock);
         for (StationType type : StationType.values()) {
             stations.put(type, new Station(type));
@@ -72,6 +74,11 @@ public class Kitchen {
         for (Thread thread : cookThreads) {
             thread.interrupt();
         }
+    }
+
+    /** Puts the pantry back to how it was when the kitchen opened. */
+    public void resetPantry() {
+        pantry.resetTo(startingStock);
     }
 
     public void addListener(KitchenListener listener) {
