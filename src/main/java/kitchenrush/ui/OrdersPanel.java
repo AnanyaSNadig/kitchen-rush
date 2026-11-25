@@ -48,7 +48,6 @@ public class OrdersPanel extends JPanel {
     public OrdersPanel(Kitchen kitchen) {
         super(new BorderLayout(0, 20));
         this.kitchen = kitchen;
-        setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
         add(buildHeader(), BorderLayout.NORTH);
@@ -101,7 +100,6 @@ public class OrdersPanel extends JPanel {
 
     private JComponent buildMenuCard(Dish dish, int shortcut) {
         JLabel name = new JLabel(dish.getDisplayName());
-        name.setForeground(Theme.TEXT);
         name.putClientProperty(FlatClientProperties.STYLE, "font:bold +4");
 
         JPanel info = new JPanel();
@@ -152,7 +150,6 @@ public class OrdersPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Theme.CARD_BG);
 
         JPanel card = Theme.card();
         card.setLayout(new BorderLayout(0, 12));

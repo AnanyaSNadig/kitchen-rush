@@ -1,7 +1,6 @@
 package kitchenrush.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -74,7 +73,6 @@ public class HistoryPanel extends JPanel {
         super(new BorderLayout(0, 20));
         this.history = history;
         this.gate = gate;
-        setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
         JPanel header = column();
@@ -189,7 +187,6 @@ public class HistoryPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Theme.CARD_BG);
 
         JPanel card = Theme.card();
         card.setLayout(new BorderLayout(0, 14));
@@ -203,9 +200,7 @@ public class HistoryPanel extends JPanel {
         rows.setOpaque(false);
         for (Ingredient ingredient : Ingredient.values()) {
             JLabel name = new JLabel(ingredient.getDisplayName());
-            name.setForeground(Theme.TEXT);
             JLabel count = new JLabel("0", SwingConstants.RIGHT);
-            count.setForeground(Theme.TEXT);
             count.putClientProperty(FlatClientProperties.STYLE, "font:bold");
             usageLabels.put(ingredient, count);
             rows.add(name);
@@ -307,7 +302,7 @@ public class HistoryPanel extends JPanel {
 
     private void displayResult(Result result) {
         tableModel.setRows(result.rows());
-        statusLabel.setForeground(Theme.TEXT_MUTED);
+        Theme.textColor(statusLabel, "muted");
         if (result.total() == 0) {
             statusLabel.setText("No saved orders yet");
         } else {
@@ -319,7 +314,7 @@ public class HistoryPanel extends JPanel {
     }
 
     private void showError(String message) {
-        statusLabel.setForeground(new Color(0xC62828));
+        Theme.textColor(statusLabel, "danger");
         statusLabel.setText(message);
     }
 

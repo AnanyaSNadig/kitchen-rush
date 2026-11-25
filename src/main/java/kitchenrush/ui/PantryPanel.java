@@ -1,7 +1,6 @@
 package kitchenrush.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -57,7 +56,6 @@ public class PantryPanel extends JPanel {
         super(new BorderLayout(0, 20));
         this.kitchen = kitchen;
         this.gate = gate;
-        setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
         JPanel header = column();
@@ -163,7 +161,6 @@ public class PantryPanel extends JPanel {
         rows.setOpaque(false);
         for (Dish dish : Dish.values()) {
             JLabel name = new JLabel(dish.getDisplayName());
-            name.setForeground(Theme.TEXT);
             Pill pill = new Pill();
             canMakePills.put(dish, pill);
             JPanel pillWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
@@ -196,7 +193,7 @@ public class PantryPanel extends JPanel {
         Ingredient ingredient = (Ingredient) ingredientBox.getSelectedItem();
         int amount = (Integer) amountSpinner.getValue();
         kitchen.getPantry().restock(ingredient, amount);
-        restockMessage.setForeground(new Color(0x1A7F45));
+        Theme.textColor(restockMessage, "success");
         restockMessage.setText("Added " + amount + " " + ingredient.getDisplayName() + ".");
         refresh();
     }
@@ -206,7 +203,7 @@ public class PantryPanel extends JPanel {
             return;
         }
         kitchen.resetPantry();
-        restockMessage.setForeground(new Color(0x1A7F45));
+        Theme.textColor(restockMessage, "success");
         restockMessage.setText("Pantry reset to the starting amounts.");
         refresh();
     }
@@ -254,17 +251,13 @@ public class PantryPanel extends JPanel {
             setLayout(new BorderLayout(0, 10));
 
             JLabel name = new JLabel(ingredient.getDisplayName());
-            name.setForeground(Theme.TEXT);
             name.putClientProperty(FlatClientProperties.STYLE, "font:bold +2");
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);
             top.add(name, BorderLayout.WEST);
             top.add(pill, BorderLayout.EAST);
 
-            amount.setForeground(Theme.TEXT);
             amount.putClientProperty(FlatClientProperties.STYLE, "font:bold +12");
-            level.putClientProperty(FlatClientProperties.STYLE, "arc:999; horizontalSize:100,6");
-            level.setBackground(new Color(0xEEF0F3));
             JLabel used = Theme.muted(usedIn(ingredient));
 
             JPanel middle = column();
@@ -284,14 +277,20 @@ public class PantryPanel extends JPanel {
             level.setValue(Math.min(quantity, FULL_SHELF));
             if (quantity == 0) {
                 pill.show("Out", Pill.Tone.RED);
-                level.setForeground(new Color(0xC62828));
+                levelColor("danger");
             } else if (quantity <= LOW_AT) {
                 pill.show("Low", Pill.Tone.AMBER);
-                level.setForeground(new Color(0xE8A10C));
+                levelColor("warning");
             } else {
                 pill.show("In stock", Pill.Tone.GREEN);
-                level.setForeground(new Color(0x1A7F45));
+                levelColor("success");
             }
+        }
+
+        /** Bar color by name from the theme, on the theme's empty-track color. */
+        private void levelColor(String colorName) {
+            level.putClientProperty(FlatClientProperties.STYLE, "arc:999; horizontalSize:100,6;"
+                    + "background:$KitchenRush.track; foreground:$KitchenRush." + colorName);
         }
     }
 }

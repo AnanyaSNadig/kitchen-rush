@@ -2,7 +2,6 @@ package kitchenrush.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -42,7 +41,8 @@ public class MainFrame extends JFrame {
     private final HistoryPanel historyPanel;
     private final ManagerGate gate;
     private final JLabel managerStatus = new JLabel();
-    private final JButton managerButton = new JButton();
+    private final JButton managerButton = Theme.sidebarButton("");
+    private final JButton themeButton = Theme.sidebarButton("");
     private final Timer managerTimer = new Timer(1000, e -> refreshManagerStatus());
 
     public MainFrame(Kitchen kitchen, OrderHistoryDao history, ManagerGate gate) {
@@ -113,6 +113,10 @@ public class MainFrame extends JFrame {
         }
     }
 
+    private void refreshThemeButton() {
+        themeButton.setText(Theme.current() == Theme.Mode.DARK ? "Switch to light" : "Switch to dark");
+    }
+
     private void addPage(String name, JComponent page) {
         pages.add(page, name);
 
@@ -124,8 +128,9 @@ public class MainFrame extends JFrame {
         button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         button.putClientProperty(FlatClientProperties.STYLE,
                 "arc:10; borderWidth:0; focusWidth:0; innerFocusWidth:0; font:+1;"
-                + "background:#1E2230; foreground:#B8BDCC; hoverBackground:#2A3042;"
-                + "selectedBackground:#E8590C; selectedForeground:#FFFFFF");
+                + "background:$KitchenRush.sidebar; foreground:$KitchenRush.sidebarText;"
+                + "hoverBackground:$KitchenRush.sidebarHover; selectedBackground:$KitchenRush.accent;"
+                + "selectedForeground:#FFFFFF");
         button.addActionListener(e -> cardLayout.show(pages, name));
 
         navGroup.add(button);
@@ -139,10 +144,9 @@ public class MainFrame extends JFrame {
 
     private JComponent buildSidebar(Kitchen kitchen) {
         JLabel name = new JLabel("Kitchen Rush");
-        name.setForeground(Color.WHITE);
-        name.putClientProperty(FlatClientProperties.STYLE, "font:bold +6");
+        name.putClientProperty(FlatClientProperties.STYLE, "font:bold +6; foreground:$KitchenRush.sidebarTitle");
         JLabel tagline = new JLabel("Kitchen dashboard");
-        tagline.setForeground(Theme.SIDEBAR_TEXT);
+        Theme.textColor(tagline, "sidebarText");
 
         JPanel brand = new JPanel();
         brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
@@ -158,15 +162,10 @@ public class MainFrame extends JFrame {
         top.add(navList, BorderLayout.CENTER);
 
         JLabel shift = new JLabel(kitchen.getCookCount() + " cooks on shift");
-        shift.setForeground(Theme.SIDEBAR_TEXT);
+        Theme.textColor(shift, "sidebarText");
 
         // Manager area: shows whether the manager is logged in and for how long.
-        managerStatus.setForeground(Color.WHITE);
-        managerButton.setFocusable(false);
-        managerButton.setMargin(new Insets(4, 12, 4, 12));
-        managerButton.putClientProperty(FlatClientProperties.STYLE,
-                "background:#2A3042; foreground:#FFFFFF; hoverBackground:#353C52; pressedBackground:#3F4760;"
-                + "borderWidth:0; focusWidth:0; innerFocusWidth:0; arc:8; font:-1");
+        Theme.textColor(managerStatus, "sidebarTitle");
         managerButton.addActionListener(e -> {
             if (gate.auth().isUnlocked()) {
                 gate.auth().lock();
@@ -179,20 +178,29 @@ public class MainFrame extends JFrame {
         managerTimer.start();
         refreshManagerStatus();
 
+        // Dark/light switch. The whole window restyles itself; nothing is rebuilt.
+        themeButton.addActionListener(e -> {
+            Theme.switchTo(Theme.current() == Theme.Mode.DARK ? Theme.Mode.LIGHT : Theme.Mode.DARK);
+            refreshThemeButton();
+        });
+        refreshThemeButton();
+
         JPanel bottom = new JPanel();
         bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
         bottom.setOpaque(false);
-        for (JComponent c : new JComponent[] {managerStatus, managerButton, shift}) {
+        for (JComponent c : new JComponent[] {managerStatus, managerButton, themeButton, shift}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
         }
         bottom.add(managerStatus);
         bottom.add(Box.createVerticalStrut(8));
         bottom.add(managerButton);
         bottom.add(Box.createVerticalStrut(20));
+        bottom.add(themeButton);
+        bottom.add(Box.createVerticalStrut(14));
         bottom.add(shift);
 
         JPanel sidebar = new JPanel(new BorderLayout());
-        sidebar.setBackground(Theme.SIDEBAR_BG);
+        sidebar.putClientProperty(FlatClientProperties.STYLE, "background:$KitchenRush.sidebar");
         sidebar.setPreferredSize(new Dimension(220, 0));
         sidebar.setBorder(BorderFactory.createEmptyBorder(24, 16, 20, 16));
         sidebar.add(top, BorderLayout.NORTH);

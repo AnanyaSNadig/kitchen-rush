@@ -1,7 +1,6 @@
 package kitchenrush.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -49,7 +48,6 @@ public class StationsPanel extends JPanel {
     public StationsPanel(Kitchen kitchen) {
         super(new BorderLayout(0, 20));
         this.kitchen = kitchen;
-        setBackground(Theme.PAGE_BG);
         setBorder(BorderFactory.createEmptyBorder(28, 32, 28, 32));
 
         JPanel header = column();
@@ -166,17 +164,14 @@ public class StationsPanel extends JPanel {
             setLayout(new BorderLayout(0, 14));
 
             JLabel name = new JLabel(station.getType().getDisplayName());
-            name.setForeground(Theme.TEXT);
             name.putClientProperty(FlatClientProperties.STYLE, "font:bold +4");
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);
             top.add(name, BorderLayout.WEST);
             top.add(pill, BorderLayout.EAST);
 
-            current.setForeground(Theme.TEXT);
-            progress.setForeground(Theme.ACCENT);
-            progress.setBackground(new Color(0xEEF0F3));
-            progress.putClientProperty(FlatClientProperties.STYLE, "arc:999; horizontalSize:100,8");
+            progress.putClientProperty(FlatClientProperties.STYLE, "arc:999; horizontalSize:100,8;"
+                    + "background:$KitchenRush.track; foreground:$KitchenRush.accent");
             progress.setMaximumSize(new Dimension(Integer.MAX_VALUE, 8));
 
             JPanel bottom = new JPanel(new BorderLayout());
@@ -237,7 +232,6 @@ public class StationsPanel extends JPanel {
             setLayout(new BorderLayout(0, 8));
 
             JLabel name = new JLabel(cook.getName());
-            name.setForeground(Theme.TEXT);
             name.putClientProperty(FlatClientProperties.STYLE, "font:bold +2");
             JPanel top = new JPanel(new BorderLayout());
             top.setOpaque(false);

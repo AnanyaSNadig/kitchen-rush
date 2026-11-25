@@ -1,7 +1,6 @@
 package kitchenrush.ui;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.event.KeyEvent;
@@ -18,6 +17,8 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+
+import com.formdev.flatlaf.FlatClientProperties;
 
 /**
  * A small modal window that asks for a password (and optionally asks again to confirm).
@@ -47,7 +48,7 @@ class PasswordDialog extends JDialog {
         JLabel heading = Theme.heading(title);
         // Our own fixed text (no user input), so simple HTML for line wrapping is fine.
         JLabel text = Theme.muted("<html><body style='width:260px'>" + message + "</body></html>");
-        errorLabel.setForeground(new Color(0xC62828));
+        Theme.textColor(errorLabel, "danger");
 
         JPanel form = new JPanel();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
@@ -72,7 +73,7 @@ class PasswordDialog extends JDialog {
         buttons.add(ok);
 
         JPanel content = new JPanel(new BorderLayout());
-        content.setBackground(Theme.CARD_BG);
+        content.putClientProperty(FlatClientProperties.STYLE, "background:$KitchenRush.card");
         content.setBorder(BorderFactory.createEmptyBorder(20, 24, 18, 24));
         content.add(form, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
