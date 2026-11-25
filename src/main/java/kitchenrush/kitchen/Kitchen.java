@@ -62,7 +62,14 @@ public class Kitchen {
 
     /** Creates an order and puts it in the queue. Safe to call from any thread. */
     public Order placeOrder(Dish dish) {
-        Order order = new Order(dish);
+        return placeOrder(new Order(dish));
+    }
+
+    /**
+     * Puts an order that was already created into the queue. The waiter server uses
+     * this so it can start tracking the order before a cook can possibly pick it up.
+     */
+    public Order placeOrder(Order order) {
         fireOrderUpdated(order); // announce it as WAITING before a cook can pick it up
         queue.addOrder(order);
         return order;

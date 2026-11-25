@@ -2,6 +2,7 @@ package kitchenrush.ui;
 
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Map;
 
@@ -14,6 +15,8 @@ import kitchenrush.db.ManagerStore;
 import kitchenrush.db.OrderHistoryDao;
 import kitchenrush.kitchen.Kitchen;
 import kitchenrush.model.Ingredient;
+import kitchenrush.net.OrderServer;
+import kitchenrush.net.Protocol;
 import kitchenrush.security.ManagerAuth;
 
 /** Starts the GUI version of Kitchen Rush. */
@@ -51,6 +54,23 @@ public class KitchenRushApp {
                 @Override
                 public void windowClosed(WindowEvent e) {
                     recorder.close(); // finish any saves still in the queue
+                }
+            });
+
+            // Stretch goal: waiters on other windows/computers send orders over TCP.
+            // Only this computer can connect unless the app is started with -Dkitchenrush.lan=true
+            OrderServer waiterServer = new OrderServer(kitchen, Protocol.DEFAULT_PORT, Boolean.getBoolean("kitchenrush.lan"));
+            kitchen.addListener(waiterServer);
+            try {
+                waiterServer.start();
+                frame.showWaiterServer(waiterServer);
+            } catch (IOException e) {
+                frame.showWaiterServerError("Port " + Protocol.DEFAULT_PORT + " is busy");
+            }
+            frame.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowClosed(WindowEvent e) {
+                    waiterServer.stop();
                 }
             });
 

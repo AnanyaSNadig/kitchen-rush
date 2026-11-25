@@ -143,7 +143,7 @@ public class OrdersPanel extends JPanel {
             header.setHorizontalAlignment(SwingConstants.LEFT); // line headers up with the cells
         }
         table.setDefaultRenderer(OrderStatus.class, new StatusCellRenderer());
-        int[] widths = {70, 110, 90, 90, 120, 110, 260};
+        int[] widths = {60, 70, 120, 70, 70, 105, 100, 190};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }

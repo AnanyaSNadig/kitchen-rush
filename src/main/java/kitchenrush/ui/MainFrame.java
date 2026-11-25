@@ -7,6 +7,8 @@ import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -27,6 +29,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 
 import kitchenrush.db.OrderHistoryDao;
 import kitchenrush.kitchen.Kitchen;
+import kitchenrush.net.OrderServer;
 
 /**
  * The main window: a dark sidebar on the left and the current page on the right.
@@ -43,7 +46,14 @@ public class MainFrame extends JFrame {
     private final JLabel managerStatus = new JLabel();
     private final JButton managerButton = Theme.sidebarButton("");
     private final JButton themeButton = Theme.sidebarButton("");
-    private final Timer managerTimer = new Timer(1000, e -> refreshManagerStatus());
+    private final JLabel waiterStatus = new JLabel("Waiter server off");
+    private final JLabel tableStatus = new JLabel(" ");
+    private OrderServer waiterServer; // null until showWaiterServer() is called
+    // Once a second: the manager session and table claims both run out on their own.
+    private final Timer managerTimer = new Timer(1000, e -> {
+        refreshManagerStatus();
+        refreshWaiterStatus();
+    });
 
     public MainFrame(Kitchen kitchen, OrderHistoryDao history, ManagerGate gate) {
         super("Kitchen Rush");
@@ -87,6 +97,31 @@ public class MainFrame extends JFrame {
     }
 
     /** Called by the history writer thread after each save. */
+    /** Shows the waiter server's status in the sidebar from now on. */
+    public void showWaiterServer(OrderServer server) {
+        waiterServer = server;
+        // Waiters connect and claim tables on network threads: hop to the Swing thread.
+        server.setOnChange(() -> SwingUtilities.invokeLater(this::refreshWaiterStatus));
+        refreshWaiterStatus();
+    }
+
+    public void showWaiterServerError(String message) {
+        waiterStatus.setText("Waiter server off");
+        tableStatus.setText(message);
+    }
+
+    private void refreshWaiterStatus() {
+        if (waiterServer == null) {
+            return;
+        }
+        int count = waiterServer.waiterCount();
+        waiterStatus.setText(count + (count == 1 ? " waiter" : " waiters") + " online · port " + waiterServer.getPort());
+        Map<Integer, String> taken = waiterServer.takenTables();
+        tableStatus.setText(taken.isEmpty() ? "No tables taken"
+                : "Tables taken: " + taken.keySet().stream().map(String::valueOf).collect(Collectors.joining(", ")));
+        tableStatus.setToolTipText(taken.isEmpty() ? null : "Table -> waiter: " + taken);
+    }
+
     public void orderSaved() {
         SwingUtilities.invokeLater(historyPanel::reloadIfShowing);
     }
@@ -163,6 +198,8 @@ public class MainFrame extends JFrame {
 
         JLabel shift = new JLabel(kitchen.getCookCount() + " cooks on shift");
         Theme.textColor(shift, "sidebarText");
+        Theme.textColor(waiterStatus, "sidebarText");
+        Theme.textColor(tableStatus, "sidebarText");
 
         // Manager area: shows whether the manager is logged in and for how long.
         Theme.textColor(managerStatus, "sidebarTitle");
@@ -188,7 +225,7 @@ public class MainFrame extends JFrame {
         JPanel bottom = new JPanel();
         bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
         bottom.setOpaque(false);
-        for (JComponent c : new JComponent[] {managerStatus, managerButton, themeButton, shift}) {
+        for (JComponent c : new JComponent[] {managerStatus, managerButton, themeButton, waiterStatus, tableStatus, shift}) {
             c.setAlignmentX(Component.LEFT_ALIGNMENT);
         }
         bottom.add(managerStatus);
@@ -197,6 +234,10 @@ public class MainFrame extends JFrame {
         bottom.add(Box.createVerticalStrut(20));
         bottom.add(themeButton);
         bottom.add(Box.createVerticalStrut(14));
+        bottom.add(waiterStatus);
+        bottom.add(Box.createVerticalStrut(2));
+        bottom.add(tableStatus);
+        bottom.add(Box.createVerticalStrut(2));
         bottom.add(shift);
 
         JPanel sidebar = new JPanel(new BorderLayout());

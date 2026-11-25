@@ -18,9 +18,9 @@ import kitchenrush.model.OrderStatus;
  */
 public class OrderTableModel extends AbstractTableModel {
 
-    public static final int STATUS_COLUMN = 4;
+    public static final int STATUS_COLUMN = 5;
 
-    private static final String[] COLUMNS = {"Order", "Dish", "Station", "Cook", "Status", "Placed", "Notes"};
+    private static final String[] COLUMNS = {"Order", "Dish", "From", "Station", "Cook", "Status", "Placed", "Notes"};
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm:ss a");
 
     private final List<Order> rows = new ArrayList<>(); // newest order first
@@ -73,11 +73,12 @@ public class OrderTableModel extends AbstractTableModel {
         return switch (column) {
             case 0 -> "#" + order.getId();
             case 1 -> order.getDish().getDisplayName();
-            case 2 -> order.getDish().getStation().getDisplayName();
-            case 3 -> order.getCookName() == null ? "—" : order.getCookName();
-            case 4 -> order.getStatus();
-            case 5 -> order.getCreatedAt().format(TIME);
-            case 6 -> notes(order);
+            case 2 -> order.getPlacedBy(); // "Counter" or "Table 4 · Ana"
+            case 3 -> order.getDish().getStation().getDisplayName();
+            case 4 -> order.getCookName() == null ? "—" : order.getCookName();
+            case 5 -> order.getStatus();
+            case 6 -> order.getCreatedAt().format(TIME);
+            case 7 -> notes(order);
             default -> "";
         };
     }

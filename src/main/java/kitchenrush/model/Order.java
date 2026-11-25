@@ -18,6 +18,7 @@ public class Order {
     private final int id;
     private final Dish dish;
     private final LocalDateTime createdAt;
+    private final String placedBy;          // "Counter", or e.g. "Table 4 · Ana" for a waiter
 
     private volatile OrderStatus status = OrderStatus.WAITING;
     private volatile String cookName;       // null until a cook picks it up
@@ -26,8 +27,13 @@ public class Order {
     private volatile LocalDateTime completedAt;
 
     public Order(Dish dish) {
+        this(dish, "Counter");
+    }
+
+    public Order(Dish dish, String placedBy) {
         this.id = NEXT_ID.getAndIncrement();
         this.dish = dish;
+        this.placedBy = placedBy;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -56,6 +62,7 @@ public class Order {
     public int getId() { return id; }
     public Dish getDish() { return dish; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public String getPlacedBy() { return placedBy; }
     public OrderStatus getStatus() { return status; }
     public String getCookName() { return cookName; }
     public String getRejectReason() { return rejectReason; }
