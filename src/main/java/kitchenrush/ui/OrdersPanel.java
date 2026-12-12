@@ -107,7 +107,7 @@ public class OrdersPanel extends JPanel {
         info.setOpaque(false);
         info.add(name);
         info.add(Box.createVerticalStrut(4));
-        info.add(Theme.muted(dish.getStation().getDisplayName() + " · "
+        info.add(Theme.muted(dish.getStation().getDisplayName() + " | "
                 + dish.getCookTimeMillis() / 1000 + " sec"));
         info.add(Box.createVerticalStrut(2));
         info.add(Theme.muted(recipeText(dish)));
@@ -182,7 +182,7 @@ public class OrdersPanel extends JPanel {
     }
 
     private void refreshSummary() {
-        summary.setText(String.format("%d waiting  ·  %d cooking  ·  %d done  ·  %d rejected",
+        summary.setText(String.format("%d waiting  |  %d cooking  |  %d done  |  %d rejected",
                 tableModel.count(OrderStatus.WAITING), tableModel.count(OrderStatus.COOKING),
                 tableModel.count(OrderStatus.DONE), tableModel.count(OrderStatus.REJECTED)));
     }

@@ -12,9 +12,9 @@ import kitchenrush.model.OrderStatus;
 /** The data behind the History table: rows that were read from the database. */
 public class HistoryTableModel extends AbstractTableModel {
 
-    private static final String[] COLUMNS = {"Order", "Dish", "Cook", "Result", "Placed", "Notes"};
-    private static final int RESULT_COLUMN = 3;
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MMM d, h:mm:ss a");
+    private static final String[] COLUMNS = {"Order", "Dish", "From", "Cook", "Result", "Placed", "Notes"};
+    private static final int RESULT_COLUMN = 4;
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MMM d, h:mm a"); // no seconds, so the From column fits
 
     private List<HistoryRow> rows = List.of();
 
@@ -49,10 +49,11 @@ public class HistoryTableModel extends AbstractTableModel {
         return switch (column) {
             case 0 -> "#" + row.orderNumber();
             case 1 -> row.dish().getDisplayName();
-            case 2 -> row.cook() == null ? "—" : row.cook();
-            case 3 -> row.status();
-            case 4 -> row.placedAt().format(TIME);
-            case 5 -> row.status() == OrderStatus.REJECTED
+            case 2 -> row.placedBy() == null ? "—" : row.placedBy(); // "Counter" or "Table 4 | Ana"
+            case 3 -> row.cook() == null ? "—" : row.cook();
+            case 4 -> row.status();
+            case 5 -> row.placedAt().format(TIME);
+            case 6 -> row.status() == OrderStatus.REJECTED
                     ? row.rejectReason()
                     : String.format("Took %.1f s",
                             Duration.between(row.placedAt(), row.finishedAt()).toMillis() / 1000.0);

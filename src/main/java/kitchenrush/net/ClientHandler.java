@@ -5,13 +5,16 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import kitchenrush.model.Dish;
 
@@ -38,9 +41,17 @@ class ClientHandler implements Runnable {
 
     private volatile String name; // null until the waiter says HELLO
 
+    // For the kitchen's "waiters online" popup. Read on the Swing thread, so these are
+    // either final (never change) or atomic (safe to change on one thread and read on another).
+    private final Instant connectedAt = Instant.now();
+    private final String from;
+    private final AtomicInteger ordersSent = new AtomicInteger();
+
     ClientHandler(Socket socket, OrderServer server) throws IOException {
         this.socket = socket;
         this.server = server;
+        InetAddress address = socket.getInetAddress();
+        this.from = address.isLoopbackAddress() ? "this computer" : address.getHostAddress();
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         this.out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
     }
@@ -161,6 +172,23 @@ class ClientHandler implements Runnable {
 
     String name() {
         return name;
+    }
+
+    Instant connectedAt() {
+        return connectedAt;
+    }
+
+    String from() {
+        return from;
+    }
+
+    int ordersSent() {
+        return ordersSent.get();
+    }
+
+    /** Called by the server each time one of this waiter's orders is accepted. */
+    void countOrder() {
+        ordersSent.incrementAndGet();
     }
 
     void close() {

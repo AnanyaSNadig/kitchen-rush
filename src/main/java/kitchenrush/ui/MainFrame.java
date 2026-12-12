@@ -3,8 +3,12 @@ package kitchenrush.ui;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Map;
@@ -24,6 +28,8 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.WindowConstants;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
 
@@ -49,6 +55,10 @@ public class MainFrame extends JFrame {
     private final JLabel waiterStatus = new JLabel("Waiter server off");
     private final JLabel tableStatus = new JLabel(" ");
     private OrderServer waiterServer; // null until showWaiterServer() is called
+    private String waiterServerError = "It hasn't started yet.";
+    private final WaiterPopup waiterPopup = new WaiterPopup(); // opens when you click waiterStatus
+    private long waiterPopupClosedAt = 0;
+    private JComponent sidebar;
     // Once a second: the manager session and table claims both run out on their own.
     private final Timer managerTimer = new Timer(1000, e -> {
         refreshManagerStatus();
@@ -108,18 +118,51 @@ public class MainFrame extends JFrame {
     public void showWaiterServerError(String message) {
         waiterStatus.setText("Waiter server off");
         tableStatus.setText(message);
+        waiterServerError = message + ", so waiters can't connect.";
     }
 
     private void refreshWaiterStatus() {
         if (waiterServer == null) {
             return;
         }
+        if (waiterPopup.isVisible()) {
+            refreshWaiterPopup(); // keep the open popup up to date
+        }
         int count = waiterServer.waiterCount();
-        waiterStatus.setText(count + (count == 1 ? " waiter" : " waiters") + " online · port " + waiterServer.getPort());
+        waiterStatus.setText(count + (count == 1 ? " waiter" : " waiters") + " online | port " + waiterServer.getPort());
         Map<Integer, String> taken = waiterServer.takenTables();
         tableStatus.setText(taken.isEmpty() ? "No tables taken"
                 : "Tables taken: " + taken.keySet().stream().map(String::valueOf).collect(Collectors.joining(", ")));
         tableStatus.setToolTipText(taken.isEmpty() ? null : "Table -> waiter: " + taken);
+    }
+
+    /** Click on "x waiters online": open the popup, or close it if it's already open. */
+    private void toggleWaiterPopup() {
+        // Clicking the label while the popup is open first closes the popup (Swing does that
+        // on any click outside it), and then this runs. Don't reopen it straight away.
+        if (System.currentTimeMillis() - waiterPopupClosedAt < 250) {
+            return;
+        }
+        SwingUtilities.updateComponentTreeUI(waiterPopup); // pick up a theme switch made while it was closed
+        waiterPopup.fill(waiterServer, waiterServerError);
+        placeWaiterPopup();
+    }
+
+    /** Refills the open popup; moves it only if its size changed (a waiter joined or left). */
+    private void refreshWaiterPopup() {
+        Dimension before = waiterPopup.getPreferredSize();
+        waiterPopup.fill(waiterServer, waiterServerError);
+        if (!waiterPopup.getPreferredSize().equals(before)) {
+            waiterPopup.pack();
+            placeWaiterPopup();
+        }
+    }
+
+    /** Just right of the sidebar, with its bottom edge level with the label. */
+    private void placeWaiterPopup() {
+        Point rightOfSidebar = SwingUtilities.convertPoint(sidebar, sidebar.getWidth() + 8, 0, waiterStatus);
+        int height = waiterPopup.getPreferredSize().height;
+        waiterPopup.show(waiterStatus, rightOfSidebar.x, waiterStatus.getHeight() - height);
     }
 
     public void orderSaved() {
@@ -140,7 +183,7 @@ public class MainFrame extends JFrame {
     private void refreshManagerStatus() {
         if (gate.auth().isUnlocked()) {
             long seconds = ManagerGate.wholeSeconds(gate.auth().sessionLeft());
-            managerStatus.setText(String.format("Manager · %d:%02d left", seconds / 60, seconds % 60));
+            managerStatus.setText(String.format("Manager | %d:%02d left", seconds / 60, seconds % 60));
             managerButton.setText("Lock now");
         } else {
             managerStatus.setText("Manager locked");
@@ -201,6 +244,40 @@ public class MainFrame extends JFrame {
         Theme.textColor(waiterStatus, "sidebarText");
         Theme.textColor(tableStatus, "sidebarText");
 
+        // "x waiters online" is clickable: it opens a popup with each waiter's details.
+        waiterStatus.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        waiterStatus.setToolTipText("Click to see who is connected");
+        waiterStatus.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                toggleWaiterPopup();
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                Theme.textColor(waiterStatus, "sidebarTitle"); // brighter on hover, like a link
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                Theme.textColor(waiterStatus, "sidebarText");
+            }
+        });
+        waiterPopup.addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                waiterPopupClosedAt = System.currentTimeMillis();
+            }
+
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+            }
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {
+            }
+        });
+
         // Manager area: shows whether the manager is logged in and for how long.
         Theme.textColor(managerStatus, "sidebarTitle");
         managerButton.addActionListener(e -> {
@@ -241,6 +318,7 @@ public class MainFrame extends JFrame {
         bottom.add(shift);
 
         JPanel sidebar = new JPanel(new BorderLayout());
+        this.sidebar = sidebar; // the waiter popup opens just to the right of it
         sidebar.putClientProperty(FlatClientProperties.STYLE, "background:$KitchenRush.sidebar");
         sidebar.setPreferredSize(new Dimension(220, 0));
         sidebar.setBorder(BorderFactory.createEmptyBorder(24, 16, 20, 16));

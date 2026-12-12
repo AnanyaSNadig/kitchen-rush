@@ -10,6 +10,7 @@ public record HistoryRow(
         long id,
         int orderNumber,
         Dish dish,
+        String placedBy,    // "Counter", "Table 4 | Ana", or null for orders saved before this was recorded
         String cook,
         OrderStatus status,
         String rejectReason,

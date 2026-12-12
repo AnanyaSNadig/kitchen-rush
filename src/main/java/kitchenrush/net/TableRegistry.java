@@ -3,6 +3,9 @@ package kitchenrush.net;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -73,6 +76,19 @@ public class TableRegistry {
     /** Frees every table this owner had (used when a waiter disconnects). */
     public void releaseAll(Object owner) {
         claims.values().removeIf(claim -> claim.owner() == owner);
+    }
+
+    /** The tables this owner holds right now (expired claims left out), lowest first. */
+    public List<Integer> tablesOf(Object owner) {
+        Instant now = clock.instant();
+        List<Integer> result = new ArrayList<>();
+        claims.forEach((table, claim) -> {
+            if (claim.owner() == owner && !claim.expired(now)) {
+                result.add(table);
+            }
+        });
+        Collections.sort(result);
+        return result;
     }
 
     /** Table number to waiter name, for tables that are currently taken. */

@@ -12,6 +12,9 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- App started by "mvn exec:java". A property (not plugin config) so that
+             -Dexec.mainClass=... on the command line can pick another main class. -->
+        <exec.mainClass>kitchenrush.ui.KitchenRushApp</exec.mainClass>
     </properties>
 
     <dependencies>
@@ -37,9 +40,6 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
-                <configuration>
-                    <mainClass>kitchenrush.ui.KitchenRushApp</mainClass>
-                </configuration>
             </plugin>
         </plugins>
     </build>

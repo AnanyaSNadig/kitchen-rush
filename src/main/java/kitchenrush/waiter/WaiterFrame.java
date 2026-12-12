@@ -63,10 +63,9 @@ public class WaiterFrame extends JFrame {
 
     private final Set<Integer> myTables = new TreeSet<>();
     private WaiterConnection connection; // null while disconnected; only touched on the Swing thread
-    private String myName;
 
     public WaiterFrame() {
-        super("Kitchen Rush · Waiter");
+        super("Kitchen Rush | Waiter");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setSize(860, 680);
         setMinimumSize(new Dimension(760, 600));
@@ -273,7 +272,6 @@ public class WaiterFrame extends JFrame {
                     WaiterConnection opened = get();
                     if (!opened.isClosed()) { // the kitchen may have refused us straight away
                         connection = opened;
-                        myName = name;
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -300,7 +298,8 @@ public class WaiterFrame extends JFrame {
         String[] words = line.split(" ", 4);
         try {
             switch (words[0]) {
-                case "WELCOME" -> showStatus("Connected as " + myName + ".", "success");
+                // Use the name from the kitchen's reply. WELCOME can arrive before done() above has run.
+                case "WELCOME" -> showStatus("Connected as " + line.substring("WELCOME".length()).trim() + ".", "success");
                 case "CLAIMED" -> {
                     int table = Integer.parseInt(words[1]);
                     myTables.add(table);
@@ -359,7 +358,7 @@ public class WaiterFrame extends JFrame {
     }
 
     private void refreshSummary() {
-        ordersSummary.setText(String.format(Locale.ROOT, "%d waiting  ·  %d cooking  ·  %d ready  ·  %d rejected",
+        ordersSummary.setText(String.format(Locale.ROOT, "%d waiting  |  %d cooking  |  %d ready  |  %d rejected",
                 ordersModel.count(OrderStatus.WAITING), ordersModel.count(OrderStatus.COOKING),
                 ordersModel.count(OrderStatus.DONE), ordersModel.count(OrderStatus.REJECTED)));
     }

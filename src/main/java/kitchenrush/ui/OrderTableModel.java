@@ -73,7 +73,7 @@ public class OrderTableModel extends AbstractTableModel {
         return switch (column) {
             case 0 -> "#" + order.getId();
             case 1 -> order.getDish().getDisplayName();
-            case 2 -> order.getPlacedBy(); // "Counter" or "Table 4 · Ana"
+            case 2 -> order.getPlacedBy(); // "Counter" or "Table 4 | Ana"
             case 3 -> order.getDish().getStation().getDisplayName();
             case 4 -> order.getCookName() == null ? "—" : order.getCookName();
             case 5 -> order.getStatus();

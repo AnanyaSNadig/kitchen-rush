@@ -149,6 +149,8 @@ public final class Theme {
         }
         c.put("ComboBox.buttonBackground", c.get("KitchenRush.input"));
         c.put("ComboBox.popupBackground", c.get("KitchenRush.input"));
+        c.put("PopupMenu.background", c.get("KitchenRush.card"));       // the "waiters online" popup
+        c.put("PopupMenu.borderColor", c.get("KitchenRush.inputBorder"));
         return c;
     }
 

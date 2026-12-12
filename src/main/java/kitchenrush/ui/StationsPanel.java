@@ -203,13 +203,13 @@ public class StationsPanel extends JPanel {
                 long elapsed = Duration.between(order.getStartedAt(), LocalDateTime.now()).toMillis();
                 elapsed = Math.min(elapsed, total);
                 pill.show("Cooking", Pill.Tone.BLUE);
-                current.setText(order + "  ·  " + order.getCookName());
+                current.setText(order + "  |  " + order.getCookName());
                 progress.setValue((int) (elapsed * 100 / total));
                 timeLeft.setText(String.format("%.1f s left", (total - elapsed) / 1000.0));
             } else {
                 // The cook holds the station but is still checking the pantry (a split second).
                 pill.show("Checking pantry", Pill.Tone.AMBER);
-                current.setText(order + "  ·  " + order.getCookName());
+                current.setText(order + "  |  " + order.getCookName());
                 progress.setValue(0);
                 timeLeft.setText(" ");
             }

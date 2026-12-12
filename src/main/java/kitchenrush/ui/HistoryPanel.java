@@ -180,7 +180,7 @@ public class HistoryPanel extends JPanel {
             headerRenderer.setHorizontalAlignment(SwingConstants.LEFT);
         }
         table.setDefaultRenderer(OrderStatus.class, new StatusCellRenderer());
-        int[] widths = {55, 70, 70, 105, 150, 150};
+        int[] widths = {56, 62, 100, 68, 86, 134, 140}; // Order, Dish, From, Cook, Result, Placed, Notes
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
@@ -209,7 +209,7 @@ public class HistoryPanel extends JPanel {
 
         JPanel content = column();
         JLabel heading = Theme.heading("Ingredients used");
-        JLabel hint = Theme.muted("Across all saved orders");
+        JLabel hint = Theme.muted("All saved orders");
         alignLeft(heading, hint, rows);
         content.add(heading);
         content.add(Box.createVerticalStrut(4));
@@ -219,7 +219,7 @@ public class HistoryPanel extends JPanel {
 
         JPanel card = Theme.card();
         card.setLayout(new BorderLayout());
-        card.setPreferredSize(new Dimension(200, 0));
+        card.setPreferredSize(new Dimension(175, 0));
         card.add(content, BorderLayout.NORTH);
         return card;
     }

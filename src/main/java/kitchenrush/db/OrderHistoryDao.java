@@ -49,6 +49,7 @@ public class OrderHistoryDao {
                         id            INTEGER PRIMARY KEY AUTOINCREMENT,
                         order_number  INTEGER NOT NULL,
                         dish          TEXT    NOT NULL,
+                        placed_by     TEXT,
                         cook          TEXT,
                         status        TEXT    NOT NULL CHECK (status IN ('DONE', 'REJECTED')),
                         reject_reason TEXT,
@@ -63,7 +64,26 @@ public class OrderHistoryDao {
                         PRIMARY KEY (order_id, ingredient)
                     )""");
             st.execute("CREATE INDEX IF NOT EXISTS idx_orders_finished ON orders(finished_at)");
+
+            // A database made by an older version has no placed_by column, and
+            // CREATE TABLE IF NOT EXISTS never changes a table that's already there.
+            // So add the column if it's missing. Old rows get NULL (shown as "—").
+            if (!hasColumn(st, "orders", "placed_by")) {
+                st.execute("ALTER TABLE orders ADD COLUMN placed_by TEXT");
+            }
         }
+    }
+
+    /** True if the table has a column with this name. Only called with fixed names from our own code. */
+    private static boolean hasColumn(Statement st, String table, String column) throws SQLException {
+        try (ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (rs.getString("name").equalsIgnoreCase(column)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -97,16 +117,17 @@ public class OrderHistoryDao {
 
     private long insertOrder(Connection conn, Order order, OrderStatus status) throws SQLException {
         String sql = """
-                INSERT INTO orders (order_number, dish, cook, status, reject_reason, placed_at, finished_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)""";
+                INSERT INTO orders (order_number, dish, placed_by, cook, status, reject_reason, placed_at, finished_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""";
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, order.getId());
             ps.setString(2, order.getDish().name());
-            ps.setString(3, order.getCookName());
-            ps.setString(4, status.name());
-            ps.setString(5, order.getRejectReason());
-            ps.setString(6, order.getCreatedAt().format(STORED));
-            ps.setString(7, order.getCompletedAt().format(STORED));
+            ps.setString(3, order.getPlacedBy()); // "Counter" or e.g. "Table 4 | Ana" (a waiter's name goes in as a value, never as SQL)
+            ps.setString(4, order.getCookName());
+            ps.setString(5, status.name());
+            ps.setString(6, order.getRejectReason());
+            ps.setString(7, order.getCreatedAt().format(STORED));
+            ps.setString(8, order.getCompletedAt().format(STORED));
             ps.executeUpdate();
 
             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -140,7 +161,7 @@ public class OrderHistoryDao {
     public List<HistoryRow> find(Dish dish, OrderStatus status, String cookSearch,
                                  HistorySort sort, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder("""
-                SELECT id, order_number, dish, cook, status, reject_reason, placed_at, finished_at
+                SELECT id, order_number, dish, placed_by, cook, status, reject_reason, placed_at, finished_at
                 FROM orders WHERE 1 = 1""");
         List<Object> params = new ArrayList<>();
 
@@ -172,6 +193,7 @@ public class OrderHistoryDao {
                             rs.getLong("id"),
                             rs.getInt("order_number"),
                             Dish.valueOf(rs.getString("dish")),
+                            rs.getString("placed_by"),
                             rs.getString("cook"),
                             OrderStatus.valueOf(rs.getString("status")),
                             rs.getString("reject_reason"),

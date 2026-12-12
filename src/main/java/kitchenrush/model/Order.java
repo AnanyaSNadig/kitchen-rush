@@ -18,7 +18,7 @@ public class Order {
     private final int id;
     private final Dish dish;
     private final LocalDateTime createdAt;
-    private final String placedBy;          // "Counter", or e.g. "Table 4 · Ana" for a waiter
+    private final String placedBy;          // "Counter", or e.g. "Table 4 | Ana" for a waiter
 
     private volatile OrderStatus status = OrderStatus.WAITING;
     private volatile String cookName;       // null until a cook picks it up

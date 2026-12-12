@@ -5,6 +5,9 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -110,10 +113,11 @@ public class OrderServer implements KitchenListener {
 
     /** Called by a waiter's thread. Sends ACCEPTED first, then puts the order in the kitchen queue. */
     void placeOrder(ClientHandler waiter, int table, Dish dish) {
-        Order order = new Order(dish, "Table " + table + " · " + waiter.name());
+        Order order = new Order(dish, "Table " + table + " | " + waiter.name());
         orderOwners.put(order.getId(), waiter);
         // Queued before the order reaches a cook, so ACCEPTED always arrives before any STATUS.
         waiter.send("ACCEPTED " + order.getId() + " " + table + " " + dish.name());
+        waiter.countOrder();
         try {
             kitchen.placeOrder(order);
         } catch (IllegalStateException kitchenClosed) {
@@ -181,6 +185,35 @@ public class OrderServer implements KitchenListener {
 
     public Map<Integer, String> takenTables() {
         return tables.taken();
+    }
+
+    /**
+     * A snapshot of every waiter who has said HELLO, earliest first. Safe to call from
+     * the Swing thread: everything it reads is a concurrent collection, final, volatile or atomic.
+     */
+    public List<WaiterInfo> waiters() {
+        List<WaiterInfo> result = new ArrayList<>();
+        for (ClientHandler client : clients) {
+            String name = client.name(); // read once: it could change from null to a name meanwhile
+            if (name == null) {
+                continue; // connected, but hasn't said HELLO yet
+            }
+            int inKitchen = 0;
+            for (ClientHandler owner : orderOwners.values()) {
+                if (owner == client) {
+                    inKitchen++;
+                }
+            }
+            result.add(new WaiterInfo(name, tables.tablesOf(client), inKitchen, client.ordersSent(),
+                    client.connectedAt(), client.from()));
+        }
+        result.sort(Comparator.comparing(WaiterInfo::connectedAt));
+        return result;
+    }
+
+    /** True if waiters on other computers may connect (started with -Dkitchenrush.lan=true). */
+    public boolean allowsNetwork() {
+        return allowNetwork;
     }
 
     public int getPort() {
