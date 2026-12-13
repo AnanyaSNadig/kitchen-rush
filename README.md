@@ -2,8 +2,7 @@
 
 A Java Swing app that simulates a busy restaurant kitchen. Orders come in from the counter (or from waiters on other windows over the network), three cooks work on them at the same time on their own threads, and they all share one pantry and one Grill, Fryer and Oven. Finished orders are saved to a SQLite database, and restocking the pantry needs a manager password.
 
-Final project for **CS6103 Introduction to Java (Section I2), Fall 2026, NYU Tandon**.
-Author: Ananya Shashidhara Nadig
+Final project for **CS6103 Introduction to Java (Section I2), Fall 2026, NYU Tandon** by Ananya Nadig
 
 ![Order board](docs/screenshots/orders.png)
 
